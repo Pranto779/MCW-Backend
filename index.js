@@ -1,5 +1,6 @@
 import dns from 'node:dns';
 dns.setServers(['8.8.8.8', '8.8.4.4']);
+
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -14,7 +15,12 @@ app.use(express.json());
 
 const PORT = process.env.PORT || 8000;
 
-const client = new MongoClient(process.env.MONGODB_URI);
+const client = new MongoClient(process.env.MONGODB_URI, {
+  maxPoolSize: 10,
+  minPoolSize: 1,
+  serverSelectionTimeoutMS: 10000,
+  connectTimeoutMS: 10000,
+});
 
 export async function connectToMongoDB() {
   try {
@@ -24,7 +30,8 @@ export async function connectToMongoDB() {
 
     return client.db("MCW_VAULT");
   } catch (error) {
-    console.log(error);
+    console.error("MongoDB Connection Error:", error);
+    throw error;
   }
 }
 
@@ -34,6 +41,7 @@ const productsCollection = db.collection("products");
 app.get("/", (req, res) => {
   res.send("Hello World");
 });
+
 // http://localhost:8000/products
 app.get("/products", async (req, res) => {
   const data = await productsCollection
@@ -42,13 +50,15 @@ app.get("/products", async (req, res) => {
     .toArray();
 
   res.send(data);
-});  
+});
+
 // http://localhost:8000/addproduct
 app.post("/products", async (req, res) => {
   const data = req.body;
   const result = await productsCollection.insertOne(data);
   res.send(result);
 });
+
 app.put("/products/:id", async (req, res) => {
   const id = req.params.id;
   const data = req.body;
@@ -60,6 +70,7 @@ app.put("/products/:id", async (req, res) => {
 
   res.send(result);
 });
+
 app.delete("/products/:id", async (req, res) => {
   const id = req.params.id;
 
@@ -69,7 +80,9 @@ app.delete("/products/:id", async (req, res) => {
 
   res.send(result);
 });
+
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
 });
-export default app
+
+export default app;
